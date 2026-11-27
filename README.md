@@ -66,6 +66,8 @@ python tools/selfcheck.py --day 1
 
 `TwoLayerNet`, 데이터 처리, 미니배치, Adam, BatchNorm, Dropout, gradient check, 평가와 그래프 코드는 제공됩니다. 제공 코드를 다시 작성할 필요는 없지만 핵심 함수가 어디서 호출되는지는 읽어야 합니다.
 
+개념별 학습 노트는 [study/00-overview.md](study/00-overview.md), 개인 일정과 체크리스트는 [STUDY_PLAN.md](STUDY_PLAN.md)를 참고하세요. 아래 3일 진행은 과제의 단계 구분이며, 개인 일정과는 다릅니다.
+
 ## 3일 진행
 
 | Day | 주제 | 주요 검증 |

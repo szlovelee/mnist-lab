@@ -10,3 +10,6 @@ data/*.part
 # 로컬 에이전트 안내와 작업 메모
 AGENTS.md
 .agent/
+
+# 개인 학습 진행 기록
+learning-progress.md

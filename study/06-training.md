@@ -9,9 +9,12 @@
 
 ---
 
+## 실습 체크리스트
+> 직접 계산·구현·실행한 뒤에만 체크합니다. (출처: `STUDY_PLAN.md`)
 
-
-
+- [ ] `SGD.update`를 구현하고 테스트한다.
+- [ ] `train()`의 Forward → Loss → Backward → Update를 연결하고 학습 Smoke 테스트를 확인한다.
+- [ ] (참고) Momentum 이후 기법은 읽기만 한다. 필수 구현 범위가 아니다.
 
 ---
 

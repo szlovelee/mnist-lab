@@ -9,9 +9,12 @@
 
 ---
 
+## 실습 체크리스트
+> 직접 계산·구현·실행한 뒤에만 체크합니다. (출처: `STUDY_PLAN.md`)
 
-
-
+- [ ] `python tools/selfcheck.py --all`로 전체 테스트와 shape trace를 확인한다.
+- [ ] MNIST baseline을 1회 실행하고 실제 loss 변화·관찰 정확도를 기록한다.
+- [ ] `REPORT.md`와 `LEARNING_LOG.md`를 채우고 핵심 계산을 코드 없이 수식·shape으로 설명한다.
 
 ---
 

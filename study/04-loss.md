@@ -9,9 +9,11 @@
 
 ---
 
+## 실습 체크리스트
+> 직접 계산·구현·실행한 뒤에만 체크합니다. (출처: `STUDY_PLAN.md`)
 
-
-
+- [ ] `SoftmaxWithLoss.forward`를 구현한다.
+- [ ] `python tools/selfcheck.py --day 1`로 순전파를 확인한다.
 
 ---
 

@@ -9,9 +9,12 @@
 
 ---
 
+## 실습 체크리스트
+> 직접 계산·구현·실행한 뒤에만 체크합니다. (출처: `STUDY_PLAN.md`)
 
-
-
+- [ ] 연쇄법칙을 작은 예제로 손으로 계산한다.
+- [ ] `SoftmaxWithLoss.backward` → `ReLU.backward` → `Affine.backward`를 하나씩 구현·테스트한다.
+- [ ] gradient check 결과와 이해한 수식·shape를 `LEARNING_LOG.md`에 적는다.
 
 ---
 

@@ -22,8 +22,8 @@
 ### 3. 출력층과 손실
 **읽기: 3.5~3.6절, 4.1~4.2절** (정답 레이블·미니배치 손실까지)
 
-- [ ] `SoftmaxWithLoss.forward`를 직접 구현한다.
-- [ ] `python tools/selfcheck.py --day 1`로 Day 1을 확인한다.
+- [x] `SoftmaxWithLoss.forward`를 직접 구현한다.
+- [x] `python tools/selfcheck.py --day 1`로 Day 1을 확인한다.
 
 **오늘의 우선순위:** 1번을 마친 뒤 2번 → 3번. 3번이 남으면 월요일 첫 작업으로 넘기고, 완료 표시를 미리 하지 않는다.
 

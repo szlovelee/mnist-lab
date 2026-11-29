@@ -49,8 +49,20 @@ class SoftmaxWithLoss:
 
         검증: 모든 logits가 0이면 확률이 모두 1/10이므로 손실은 ln(10) = 2.3026 이 됩니다.
         """
-        # TODO: 위 1~4 순서대로 구현하세요.
-        raise NotImplementedError("SoftmaxWithLoss.forward를 구현하세요.")
+        clipped = logits - logits.max(axis=1, keepdims=True)
+
+        exp_x = np.exp(clipped)
+        sum_x = np.sum(exp_x, axis=1, keepdims=True)
+        y = exp_x / sum_x
+        
+        self.y_prob = y
+        self.y_true = y_true
+
+        correct_probs = y[np.arange(len(y_true)), y_true]
+        clipped_probs = np.clip(correct_probs, 1e-7, 1.0)
+        losses = -np.log(clipped_probs)
+
+        return np.mean(losses)
 
     def backward(self):
         """

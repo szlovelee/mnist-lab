@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>역전파는 왜 역방향인가</title>
+<style>
+:root{--bg:#fafaf8;--card:#ffffff;--tx:#1f1f1d;--tx2:#5f5e5a;--tx3:#9a988f;--bd:#e3e1da;--nt:#f1efe8;
+--pu:#534AB7;--pu-bg:#EEEDFE;--pu-bd:#AFA9EC;--te:#0F6E56;--te-bg:#E1F5EE;--te-bd:#5DCAA5;--co:#C2502A;--co-bg:#FAECE7;--co-bd:#F0997B}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--card:#232322;--tx:#ececea;--tx2:#b4b2a9;--tx3:#77756e;--bd:#3a3a38;--nt:#2c2c2a;
+--pu:#AFA9EC;--pu-bg:#2a2650;--pu-bd:#534AB7;--te:#5DCAA5;--te-bg:#0d3329;--te-bd:#0F6E56;--co:#F0997B;--co-bg:#3a2218;--co-bd:#993C1D}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.6}
+header{max-width:1200px;margin:0 auto;padding:24px 20px 8px}
+h1{font-size:21px;font-weight:600;margin:0}
+.sum{color:var(--tx2);margin:4px 0 0;font-size:14px}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 20px 48px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.stage{position:sticky;top:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--tx2);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}.stage{top:0;z-index:5;border-radius:0 0 14px 14px;box-shadow:0 6px 12px -10px rgba(0,0,0,.4)}}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{flex:1;min-width:120px;padding:9px 10px;font-weight:500}
+.tabs button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+button{font:inherit;font-size:14px;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button:hover{border-color:var(--tx3)}
+button.on{background:var(--nt);border-color:var(--tx3)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.ctl .l{font-size:13px;color:var(--tx2);min-width:64px}
+.ctl button.sm{padding:4px 9px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.muted{color:var(--tx2);font-size:14px}
+.step-h{font-size:12px;color:var(--tx2);margin-bottom:6px}
+.fx{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin:4px 0 10px}
+.chip{display:inline-flex;flex-direction:column;align-items:center;border-radius:8px;padding:4px 8px;border:1px solid;min-width:64px}
+.chip b{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:600}
+.chip small{font-family:ui-monospace,Menlo,monospace;font-size:11px;white-space:nowrap}
+.chip em{font-style:normal;font-size:10.5px;opacity:.85;white-space:nowrap}
+.chip.loc{background:var(--nt);border-color:var(--bd);color:var(--tx)}
+.chip.own{background:var(--pu-bg);border-color:var(--pu-bd);color:var(--pu)}
+.chip.sh{background:var(--te-bg);border-color:var(--te-bd);color:var(--te)}
+.chip.res{background:var(--co-bg);border-color:var(--co-bd);color:var(--co)}
+.chip.seed{background:transparent;border-style:dashed;border-color:var(--tx3);color:var(--tx2)}
+.op{font-size:18px;color:var(--tx3);padding-top:8px}
+.mean{font-size:15px}
+.mean b{font-weight:600}
+.count{display:flex;gap:10px;margin-top:10px}
+.m{flex:1;background:var(--nt);border-radius:8px;padding:8px 12px}
+.m .l{font-size:12px;color:var(--tx2)}
+.m .v{font-size:22px;font-weight:600}
+.note{background:var(--nt);border-radius:10px;padding:12px 14px;font-size:14px}
+.grads{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.g{font-family:ui-monospace,Menlo,monospace;font-size:13px;border-radius:6px;padding:2px 8px;border:1px solid var(--bd);color:var(--tx3)}
+.g.done{background:var(--co-bg);border-color:var(--co-bd);color:var(--co);font-weight:600}
+.race{margin-top:4px}
+.race .row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.race .lab{width:56px;font-size:13px;color:var(--tx2)}
+.track{flex:1;background:var(--nt);border-radius:6px;height:24px;position:relative;overflow:hidden}
+.fill{height:100%;border-radius:6px;transition:width .25s}
+.fill.f{background:#7F77DD}.fill.r{background:#1D9E75}
+.track span{position:absolute;left:8px;top:2px;font-size:13px;font-weight:600;color:var(--tx)}
+input[type=range]{flex:1}
+.flash{animation:fl .6s}
+@keyframes fl{0%{background:var(--pu-bg)}100%{background:var(--card)}}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>역전파는 왜 역방향인가</h1>
+<p class="sum">같은 재료(국소 미분)를 곱하지만, 노드에 남기는 메모가 <b style="color:var(--te)">"여기서 L까지"(공유)</b>냐 <b style="color:var(--pu)">"w에서 여기까지"(w 전용)</b>냐가 다르다.</p>
+</header>
+
+<div class="wrap">
+<div class="stage">
+<svg id="net" viewBox="0 0 640 300" width="100%" style="display:block"></svg>
+<div class="legend" id="legend">
+<span><i style="background:var(--nt);border-color:var(--bd)"></i>국소 미분 (선 하나의 값)</span>
+<span><i style="background:var(--pu-bg);border-color:var(--pu-bd)"></i>순방향 메모 (w 전용)</span>
+<span><i style="background:var(--te-bg);border-color:var(--te-bd)"></i>역방향 메모 (공유)</span>
+<span><i style="background:var(--co-bg);border-color:var(--co-bd)"></i>완성된 기울기</span>
+</div>
+</div>
+
+<div>
+<div class="tabs">
+<button data-t="1" class="on">① 하나만 구할 때</button>
+<button data-t="2">② 전부 구할 때</button>
+<button data-t="3">③ 크게 키우면</button>
+</div>
+
+<section id="t1">
+<div class="ctl"><span class="l">방향</span><button class="sm on" data-m="f">순방향</button><button class="sm" data-m="r">역방향</button></div>
+<div class="ctl" id="t1w"><span class="l">구할 기울기</span></div>
+<div class="ctl"><span class="l">진행</span>
+<button class="sm" id="t1reset" aria-label="처음으로">처음</button>
+<button class="sm" id="t1prev">◀ 이전</button>
+<button class="sm" id="t1next">다음 ▶</button>
+<button class="sm" id="t1play">자동 재생</button>
+</div>
+<div class="card" id="t1card"></div>
+</section>
+
+<section id="t2" class="hide">
+<p class="muted" style="margin-top:0">가중치 8개의 기울기를 <b>모두</b> 구해야 할 때를 재생해 보세요. 선의 ×숫자는 그 선을 따라 메모를 전달한 횟수예요. 굵을수록 같은 길을 여러 번 지나갔다는 뜻이에요.</p>
+<div class="ctl">
+<button id="t2f">▶ 순방향 재생</button>
+<button id="t2r">▶ 역방향 재생</button>
+<button class="sm" id="t2step">한 단계</button>
+<button class="sm" id="t2reset">초기화</button>
+</div>
+<div class="card" id="t2card"><div class="muted">재생 버튼을 눌러 보세요. 두 방향을 모두 재생하면 아래에서 곱셈 횟수를 비교할 수 있어요.</div></div>
+<div class="card">
+<div class="step-h">구한 기울기</div>
+<div class="grads" id="t2grads"></div>
+<div class="race">
+<div class="row"><span class="lab">순방향</span><div class="track"><div class="fill f" id="barf" style="width:0"></div><span id="barft">0</span></div></div>
+<div class="row"><span class="lab">역방향</span><div class="track"><div class="fill r" id="barr" style="width:0"></div><span id="barrt">0</span></div></div>
+</div>
+<div id="t2sum" class="note hide" style="margin-top:10px"></div>
+</div>
+</section>
+
+<section id="t3" class="hide">
+<p class="muted" style="margin-top:0">입력 1개 → 은닉층 → 출력 1개, 모든 노드가 다음 층과 연결된 네트워크예요. 깊이 2, 너비 2가 지금까지 본 예시와 같은 네트워크예요. <b>깊이를 4 이상으로</b> 올려 보세요.</p>
+<div class="card">
+<div class="ctl"><span class="l">은닉층 깊이</span><input type="range" id="dep" min="1" max="8" step="1" value="2"><b id="depo" style="width:36px;text-align:right">2</b></div>
+<div class="ctl"><span class="l">층 너비</span><input type="range" id="wid" min="2" max="256" step="1" value="2"><b id="wido" style="width:36px;text-align:right">2</b></div>
+<div class="count">
+<div class="m"><div class="l">가중치 수</div><div class="v" id="sw"></div></div>
+<div class="m"><div class="l">몇 배 차이</div><div class="v" id="sx"></div></div>
+</div>
+<div class="race" style="margin-top:12px">
+<div class="row"><span class="lab">순방향</span><div class="track"><div class="fill f" id="sbf"></div><span id="sbft"></span></div></div>
+<div class="row"><span class="lab">역방향</span><div class="track"><div class="fill r" id="sbr"></div><span id="sbrt"></span></div></div>
+</div>
+</div>
+<div class="note">역방향은 "모든 선을 한 번씩 + 가중치마다 곱셈 1번"이에요. 순방향은 "가중치마다 그 뒤쪽 선을 전부"예요.<br>차이를 키우는 건 <b>깊이</b>예요. 층이 깊을수록 앞쪽 가중치의 뒤쪽 길이가 길어지고, 그 긴 길을 가중치마다 다시 지나가야 하니까요. 깊이 2에서는 너비를 키워도 2.5배 정도지만, 깊이 4·너비 64면 700배가 넘고, 깊이 8·너비 64면 4,000배가 넘어요.</div>
+</section>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const P={x:[40,150],h1:[190,70],h2:[190,230],g1:[370,70],g2:[370,230],y:[520,150],L:[610,150]};
+const NM={x:'x',h1:'h₁',h2:'h₂',g1:'g₁',g2:'g₂',y:'y',L:'L'};
+const E=[{k:'w1',a:'x',b:'h1',v:2},{k:'w2',a:'x',b:'h2',v:1},{k:'w3',a:'h1',b:'g1',v:1},{k:'w4',a:'h1',b:'g2',v:3},{k:'w5',a:'h2',b:'g1',v:2},{k:'w6',a:'h2',b:'g2',v:1},{k:'w7',a:'g1',b:'y',v:2},{k:'w8',a:'g2',b:'y',v:1}];
+const ALL=[...E,{k:'yL',a:'y',b:'L',v:1}];
+const LBL={w1:[100,100],w2:[100,212],w3:[280,60],w4:[246,103],w5:[246,203],w6:[280,250],w7:[436,98],w8:[436,212],yL:[565,140]};
+const CNT={w1:[128,130],w2:[128,178],w3:[325,88],w4:[330,180],w5:[330,124],w6:[325,222],w7:[465,130],w8:[465,178],yL:[565,170]};
+const MP={h1:[190,34],h2:[190,276],g1:[370,34],g2:[370,276],y:[520,110],L:[580,198]};
+const WN=k=>k==='yL'?'':'w'+'₁₂₃₄₅₆₇₈'[+k[1]-1];
+const V={x:1};['h1','h2','g1','g2','y'].forEach(n=>V[n]=E.filter(e=>e.b===n).reduce((s,e)=>s+e.v*V[e.a],0));V.L=V.y;
+const RV={L:1,y:1};['g1','g2','h1','h2'].forEach(n=>RV[n]=E.filter(e=>e.a===n).reduce((s,e)=>s+e.v*RV[e.b],0));
+const ORDER=['h1','h2','g1','g2','y','L'];
+function downstream(b){const s=new Set([b]),q=[b];while(q.length){const c=q.shift();if(c==='y'){s.add('L');continue}E.forEach(e=>{if(e.a===c&&!s.has(e.b)){s.add(e.b);q.push(e.b)}})}return s;}
+
+function fwdSteps(k){
+ const e0=E.find(e=>e.k===k),W=WN(k),R=downstream(e0.b),F={},st=[];
+ ORDER.filter(n=>R.has(n)).forEach(n=>{let terms;
+  if(n===e0.b)terms=[{c:V[e0.a],cs:`∂${NM[n]}/∂${W}`,cn:`국소 미분 = ${NM[e0.a]} 값`,acc:1,accL:`∂${W}/∂${W}`,seed:true,edge:k}];
+  else if(n==='L')terms=[{c:1,cs:'∂L/∂y',cn:'국소 미분 (L=y)',acc:F.y,accL:`∂y/∂${W}`,edge:'yL'}];
+  else terms=E.filter(e=>e.b===n&&R.has(e.a)).map(e=>({c:e.v,cs:`∂${NM[n]}/∂${NM[e.a]}`,cn:`국소 미분 = ${WN(e.k)}`,acc:F[e.a],accL:`∂${NM[e.a]}/∂${W}`,edge:e.k}));
+  F[n]=terms.reduce((s,t)=>s+t.c*t.acc,0);
+  st.push({mode:'f',k,node:n,label:n==='L'?`∂L/∂${W}`:`∂${NM[n]}/∂${W}`,terms,val:F[n],final:n==='L'});});
+ return st;}
+function revSteps(ks){
+ const need=new Set();ks.forEach(k=>downstream(E.find(e=>e.k===k).b).forEach(n=>need.add(n)));
+ const st=[];
+ ['y','g1','g2','h1','h2'].filter(n=>need.has(n)).forEach(n=>{
+  const terms=n==='y'?[{c:1,cs:'∂L/∂y',cn:'국소 미분 (L=y)',acc:1,accL:'∂L/∂L',seed:true,edge:'yL'}]
+   :E.filter(e=>e.a===n).map(e=>({c:e.v,cs:`∂${NM[e.b]}/∂${NM[n]}`,cn:`국소 미분 = ${WN(e.k)}`,acc:RV[e.b],accL:`∂L/∂${NM[e.b]}`,edge:e.k}));
+  st.push({mode:'r',node:n,label:`∂L/∂${NM[n]}`,terms,val:RV[n]});});
+ ks.forEach(k=>{const e=E.find(x=>x.k===k);st.push({mode:'r',k,node:null,label:`∂L/∂${WN(k)}`,final:true,val:V[e.a]*RV[e.b],
+  terms:[{c:V[e.a],cs:`∂${NM[e.b]}/∂${WN(k)}`,cn:`국소 미분 = ${NM[e.a]} 값`,acc:RV[e.b],accL:`∂L/∂${NM[e.b]}`,edge:k}]});});
+ return st;}
+
+function drawNet(S){
+ S=S||{};const cnt=S.counts||{},hi=S.hi||new Set(),memo=S.memo||{},grads=S.grads||{};
+ let h='';
+ ALL.forEach(e=>{const[x1,y1]=P[e.a],[x2,y2]=P[e.b],c=cnt[e.k]||0;
+  h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--tx3)" stroke-width="1"/>`;
+  if(c)h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D85A30" stroke-width="${1.5+c*1.7}" opacity=".32" stroke-linecap="round"/>`;
+  if(hi.has(e.k))h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D85A30" stroke-width="4" stroke-linecap="round"/>`;});
+ ALL.forEach(e=>{const[lx,ly]=LBL[e.k];
+  h+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="12" fill="var(--tx2)" font-family="ui-monospace,Menlo,monospace">${e.k==='yL'?'L=y':WN(e.k)+'='+e.v}</text>`;
+  if(grads[e.k]!==undefined)h+=`<text x="${lx}" y="${ly+14}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--co)" font-family="ui-monospace,Menlo,monospace">∂L/∂${WN(e.k)}=${grads[e.k]}</text>`;
+  const c=cnt[e.k]||0;if(c){const[cx,cy]=CNT[e.k];h+=`<text x="${cx}" y="${cy}" text-anchor="middle" font-size="13" font-weight="700" fill="#D85A30">×${c}</text>`;}});
+ Object.entries(P).forEach(([n,[x,y]])=>{
+  const fill=n==='x'?'var(--te-bg)':n==='L'?'var(--co-bg)':'var(--nt)',st=n==='x'?'var(--te)':n==='L'?'var(--co)':'var(--tx3)';
+  if(S.ring===n)h+=`<circle cx="${x}" cy="${y}" r="30" fill="none" stroke="#D85A30" stroke-width="2.5"/>`;
+  h+=`<circle cx="${x}" cy="${y}" r="22" fill="${fill}" stroke="${st}" stroke-width="1.2"/><text x="${x}" y="${y-1}" text-anchor="middle" font-size="14" fill="var(--tx)">${NM[n]}</text><text x="${x}" y="${y+13}" text-anchor="middle" font-size="10" fill="var(--tx2)">값 ${V[n]}</text>`;
+  if(memo[n]){const[mx,my]=MP[n],m=memo[n],col=m.c==='own'?'var(--pu)':m.c==='sh'?'var(--te)':'var(--co)',bg=m.c==='own'?'var(--pu-bg)':m.c==='sh'?'var(--te-bg)':'var(--co-bg)';
+   const w=m.t.length*7.4+14;h+=`<rect x="${mx-w/2}" y="${my-13}" width="${w}" height="20" rx="6" fill="${bg}" stroke="${col}" stroke-width=".8"/><text x="${mx}" y="${my+2}" text-anchor="middle" font-size="12" font-weight="600" fill="${col}" font-family="ui-monospace,Menlo,monospace">${m.t}</text>`;}});
+ $('net').setAttribute('viewBox','0 0 640 300');$('net').innerHTML=h;$('legend').classList.remove('hide');}
+
+function formula(s){
+ const accCls=t=>t.seed?'seed':s.mode==='f'?'own':'sh';
+ const accName=t=>t.seed?'출발값':s.mode==='f'?'메모 (w 전용)':'메모 (공유)';
+ return`<div class="fx">`+s.terms.map(t=>`<span class="chip loc"><b>${t.c}</b><small>${t.cs}</small><em>${t.cn}</em></span><span class="op">×</span><span class="chip ${accCls(t)}"><b>${t.acc}</b><small>${t.accL}</small><em>${accName(t)}</em></span>`).join('<span class="op">+</span>')+
+ `<span class="op">=</span><span class="chip ${s.final?'res':s.mode==='f'?'own':'sh'}"><b>${s.val}</b><small>${s.label}</small><em>${s.final?'완성된 기울기':s.mode==='f'?'새 메모 (w 전용)':'새 메모 (공유)'}</em></span></div>`;}
+function meaning(s){const W=s.k?WN(s.k):'';
+ if(s.final)return`<b>∂L/∂${W} = ${s.val}</b> 완성: "${W}를 조금 올리면 L은 그 ${s.val}배 변한다"`;
+ if(s.mode==='f')return`"${W}를 조금 올리면 <b>${NM[s.node]}</b>은(는) 그 <b>${s.val}배</b> 변한다" → 질문 안에 ${W}가 들어 있어서 ${W}에만 쓸 수 있는 메모예요.`;
+ return`"<b>${NM[s.node]}</b>을(를) 조금 올리면 L은 그 <b>${s.val}배</b> 변한다" → 질문 안에 w가 없어서 누구든 가져다 쓸 수 있는 메모예요.`;}
+
+/* tab 1 */
+let t1={m:'f',k:'w1',i:-1,timer:null};
+E.forEach(e=>{const b=document.createElement('button');b.className='sm';b.textContent=WN(e.k);b.dataset.k=e.k;b.onclick=()=>{t1.k=e.k;t1.i=-1;t1stop();t1draw()};$('t1w').appendChild(b)});
+document.querySelectorAll('#t1 [data-m]').forEach(b=>b.onclick=()=>{t1.m=b.dataset.m;t1.i=-1;t1stop();t1draw()});
+function t1steps(){return t1.m==='f'?fwdSteps(t1.k):revSteps([t1.k]);}
+function t1draw(){
+ document.querySelectorAll('#t1 [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===t1.m));
+ document.querySelectorAll('#t1w button').forEach(b=>b.classList.toggle('on',b.dataset.k===t1.k));
+ const st=t1steps(),W=WN(t1.k),memo={},grads={};let mult=0;
+ st.slice(0,t1.i+1).forEach(s=>{mult+=s.terms.length;if(s.final){grads[s.k]=s.val;if(s.mode==='f')memo.L={t:`∂L/∂${W}=${s.val}`,c:'res'}}else memo[s.node]={t:`${s.label}=${s.val}`,c:s.mode==='f'?'own':'sh'};});
+ const cur=st[t1.i];
+ drawNet({memo,grads,hi:new Set(cur?cur.terms.map(t=>t.edge):(t1.m==='f'?[t1.k]:[])),ring:cur&&cur.node});
+ let h='';
+ if(t1.i<0){h=t1.m==='f'
+  ?`<div class="step-h">준비</div><div class="mean">목표: <b>∂L/∂${W}</b> 하나</div><p class="muted">순방향은 <b>${W}에서 출발</b>해서 오른쪽으로 가며 노드마다 "${W}가 변하면 이 노드는 몇 배?"를 메모해요. "다음"을 눌러 보세요.</p>`
+  :`<div class="step-h">준비</div><div class="mean">목표: <b>∂L/∂${W}</b> 하나</div><p class="muted">역방향은 <b>L에서 출발</b>해서 왼쪽으로 가며 노드마다 "이 노드가 변하면 L은 몇 배?"를 메모하고, 마지막에 ${W}의 기울기를 만들어요. "다음"을 눌러 보세요.</p>`;}
+ else h=`<div class="step-h">${t1.i+1} / ${st.length} 단계</div>${formula(cur)}<div class="mean">${meaning(cur)}</div>`;
+ const total=st.reduce((a,s)=>a+s.terms.length,0);
+ h+=`<div class="count"><div class="m"><div class="l">지금까지 곱셈</div><div class="v">${mult} <span style="font-size:14px;color:var(--tx2)">/ ${total}</span></div></div></div>`;
+ if(t1.i===st.length-1){const other=t1.m==='f'?revSteps([t1.k]):fwdSteps(t1.k),oc=other.reduce((a,s)=>a+s.terms.length,0);
+  h+=`<div class="note" style="margin-top:10px">반대 방향으로 ${W} 하나를 구해도 곱셈은 <b>${oc}번</b>이에요. <b>하나만 구할 때는 방향과 상관없이 같아요.</b><br>다른 점은 노드에 남은 메모의 색이에요. ${t1.m==='f'?`보라 메모는 전부 ${W} 전용이라 다른 가중치에 못 써요.`:'청록 메모는 전부 공유라서 다른 가중치도 그대로 써요.'} 이 차이가 ② 탭에서 드러나요.</div>`;}
+ $('t1card').innerHTML=h;}
+function t1stop(){if(t1.timer){clearInterval(t1.timer);t1.timer=null;$('t1play').textContent='자동 재생';}}
+$('t1next').onclick=()=>{if(t1.i<t1steps().length-1){t1.i++;t1draw()}};
+$('t1prev').onclick=()=>{if(t1.i>-1){t1.i--;t1draw()}};
+$('t1reset').onclick=()=>{t1stop();t1.i=-1;t1draw()};
+$('t1play').onclick=()=>{if(t1.timer){t1stop();return}if(t1.i>=t1steps().length-1)t1.i=-1;$('t1play').textContent='멈춤';
+ t1.timer=setInterval(()=>{if(t1.i<t1steps().length-1){t1.i++;t1draw()}else t1stop()},1100)};
+
+/* tab 2 */
+const FTOT=E.reduce((a,e)=>a+fwdSteps(e.k).reduce((b,s)=>b+s.terms.length,0),0);
+const RTOT=revSteps(E.map(e=>e.k)).reduce((a,s)=>a+s.terms.length,0);
+let t2={m:null,ev:[],i:-1,timer:null,best:{f:0,r:0}};
+function t2events(m){
+ if(m==='r')return revSteps(E.map(e=>e.k)).map(s=>({t:'s',s}));
+ const ev=[];E.forEach((e,j)=>{ev.push({t:'clear',k:e.k,j});fwdSteps(e.k).forEach(s=>ev.push({t:'s',s}))});return ev;}
+function t2state(){
+ const counts={},grads={};let memo={},mult=0;
+ t2.ev.slice(0,t2.i+1).forEach(x=>{
+  if(x.t==='clear'){memo={};return}
+  const s=x.s;mult+=s.terms.length;s.terms.forEach(t=>{if((s.mode==='f'&&t.seed)||(s.mode==='r'&&s.final))return;counts[t.edge]=(counts[t.edge]||0)+1});
+  if(s.final){grads[s.k]=s.val;if(s.mode==='f')memo.L={t:`∂L/∂${WN(s.k)}=${s.val}`,c:'res'};}
+  else memo[s.node]={t:`${s.label}=${s.val}`,c:s.mode==='f'?'own':'sh'};});
+ return{counts,grads,memo,mult};}
+function t2draw(){
+ const S=t2state(),cur=t2.ev[t2.i];
+ if(t2.m)t2.best[t2.m]=Math.max(t2.best[t2.m],S.mult);
+ drawNet({counts:S.counts,grads:S.grads,memo:S.memo,hi:new Set(cur&&cur.t==='s'?cur.s.terms.map(t=>t.edge):[]),ring:cur&&cur.t==='s'?cur.s.node:null});
+ $('t2grads').innerHTML=E.map(e=>`<span class="g ${S.grads[e.k]!==undefined?'done':''}">${WN(e.k)}${S.grads[e.k]!==undefined?' = '+S.grads[e.k]:''}</span>`).join('');
+ let h='';const card=$('t2card');card.classList.remove('flash');
+ if(!cur)h=`<div class="muted">${t2.m==='f'?'순방향: 가중치마다 출발점을 바꿔 가며 8번 훑어요.':t2.m==='r'?'역방향: L에서 한 번 훑으며 공유 메모를 남기고, 가중치마다 곱셈 1번으로 마무리해요.':'재생 버튼을 눌러 보세요.'}</div>`;
+ else if(cur.t==='clear'){const W=WN(cur.k);
+  h=`<div class="step-h">순방향 · ${cur.j+1}번째 가중치</div><div class="mean"><b>${W} 차례</b></div><p class="muted" style="margin:4px 0 0">${cur.j===0?`${W}에서 출발해요. 노드마다 "${W}가 변하면?"을 메모해요.`:`노드에 남아 있던 메모는 전부 ${WN(E[cur.j-1].k)} 전용이라 <b>지우고</b> ${W}에서 처음부터 다시 출발해요.`}</p>`;
+  if(cur.j>0)void card.offsetWidth,card.classList.add('flash');}
+ else{const s=cur.s;h=`<div class="step-h">${s.mode==='f'?'순방향':'역방향'}${s.mode==='f'?' · '+WN(s.k)+' 계산 중':''}</div>${formula(s)}`;}
+ card.innerHTML=h;
+ $('barf').style.width=(t2.best.f/FTOT*100)+'%';$('barft').textContent=`곱셈 ${t2.best.f}${t2.best.f===FTOT?' (끝)':''}`;
+ $('barr').style.width=(t2.best.r/FTOT*100)+'%';$('barrt').textContent=`곱셈 ${t2.best.r}${t2.best.r===RTOT?' (끝)':''}`;
+ const sm=$('t2sum');
+ if(t2.best.f===FTOT&&t2.best.r===RTOT){sm.classList.remove('hide');sm.innerHTML=`기울기 8개를 모두 구하는 데 <b>순방향 ${FTOT}번, 역방향 ${RTOT}번</b>이에요.<br>순방향은 L 근처 선(y→L은 ×8)을 가중치마다 다시 지나갔어요. 역방향은 어떤 선도 두 번 지나가지 않고, 남긴 공유 메모를 가중치들이 곱셈 한 번씩으로 가져다 썼어요.`;}
+ else if(t2.m&&t2.i===t2.ev.length-1){sm.classList.remove('hide');sm.innerHTML=t2.m==='f'?'순방향 끝. 이제 <b>역방향 재생</b>을 눌러 비교해 보세요.':'역방향 끝. 이제 <b>순방향 재생</b>을 눌러 비교해 보세요.';}
+ else sm.classList.add('hide');}
+function t2stop(){if(t2.timer){clearInterval(t2.timer);t2.timer=null}}
+function t2start(m){t2stop();if(t2.m!==m||t2.i>=t2.ev.length-1){t2.m=m;t2.ev=t2events(m);t2.i=-1;}
+ t2draw();t2.timer=setInterval(()=>{if(t2.i<t2.ev.length-1){t2.i++;t2draw()}else t2stop()},m==='f'?520:700);}
+$('t2f').onclick=()=>t2start('f');$('t2r').onclick=()=>t2start('r');
+$('t2step').onclick=()=>{t2stop();if(!t2.m){t2.m='f';t2.ev=t2events('f');t2.i=-1}if(t2.i<t2.ev.length-1){t2.i++;t2draw()}};
+$('t2reset').onclick=()=>{t2stop();t2={m:null,ev:[],i:-1,timer:null,best:{f:0,r:0}};t2draw()};
+
+/* tab 3 */
+function counts3(D,W){const n=[1,...Array(D).fill(W),1],last=n.length-1;let weights=0,fw=0;
+ for(let i=0;i<last;i++){const c=n[i]*n[i+1];weights+=c;let per=1,reach=1;for(let j=i+2;j<=last;j++){per+=reach*n[j];reach=n[j]}per+=1;fw+=c*per;}
+ let rv=1;for(let j=1;j<last;j++)rv+=n[j]*n[j+1];rv+=weights;return{n,weights,fw,rv};}
+function drawScaled(D,W){
+ const L=D+2,xs=[...Array(L)].map((_,i)=>40+i*(560/(L-1)));
+ const layers=[1,...Array(D).fill(W),1].map(c=>{const show=c<=7?c:6;return{c,show,ell:c>7}});
+ const pos=layers.map((l,i)=>{const ys=[];const m=l.show;for(let j=0;j<m;j++)ys.push(m===1?150:40+j*(220/(m-1)));return ys.map(y=>[xs[i],y]);});
+ let h='';
+ for(let i=0;i<L-1;i++)pos[i].forEach(([x1,y1])=>pos[i+1].forEach(([x2,y2])=>{h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--tx3)" stroke-width=".6" opacity=".55"/>`}));
+ pos.forEach((ps,i)=>{ps.forEach(([x,y],j)=>{const isE=layers[i].ell&&j===4;
+  if(isE)h+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="16" fill="var(--tx2)">⋮</text>`;
+  else h+=`<circle cx="${x}" cy="${y}" r="${i===0?11:i===L-1?11:8}" fill="${i===0?'var(--te-bg)':i===L-1?'var(--co-bg)':'var(--nt)'}" stroke="${i===0?'var(--te)':i===L-1?'var(--co)':'var(--tx3)'}"/>`;});
+  h+=`<text x="${xs[i]}" y="292" text-anchor="middle" font-size="11" fill="var(--tx2)">${i===0?'입력':i===L-1?'출력→L':'은닉 '+i}</text>`;
+  if(i>0&&i<L-1)h+=`<text x="${xs[i]}" y="20" text-anchor="middle" font-size="11" fill="var(--tx2)">${W}개</text>`;});
+ $('net').innerHTML=h;$('legend').classList.add('hide');}
+function t3draw(){const D=+$('dep').value,W=+$('wid').value;$('depo').textContent=D;$('wido').textContent=W;
+ const c=counts3(D,W),f=x=>x.toLocaleString('ko-KR');
+ $('sw').textContent=f(c.weights);$('sx').textContent=(c.fw/c.rv).toFixed(1)+'배';
+ $('sbf').style.width='100%';$('sbft').textContent=`곱셈 ${f(c.fw)}`;
+ $('sbr').style.width=Math.max(c.rv/c.fw*100,0.8)+'%';$('sbrt').textContent=`곱셈 ${f(c.rv)}`;
+ drawScaled(D,W);}
+$('dep').oninput=t3draw;$('wid').oninput=t3draw;
+
+/* tabs */
+let tab='1';
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ ['1','2','3'].forEach(t=>$('t'+t).classList.toggle('hide',t!==tab));
+ t1stop();t2stop();if(tab==='1')t1draw();else if(tab==='2')t2draw();else t3draw();});
+t1draw();
+</script>
+</body>
+</html>
